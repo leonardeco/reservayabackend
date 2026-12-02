@@ -8,7 +8,7 @@ Verificaciones automáticas: `ruff` sin avisos, 87 pruebas en verde (cobertura 9
 
 | Severidad | Hallazgo | Dónde | Corrección propuesta |
 |---|---|---|---|
-| Alta | El administrador de demostración (`laterraza` / `terraza123`) se crea también en producción y su clave es pública, así que cualquiera puede ver y cancelar las reservas de La Terraza | `backend/seeds/seed.py`, `render.yaml` | Crear el administrador solo fuera de producción o leer la clave de una variable de entorno |
+| Alta (corregida) | El administrador de demostración (`laterraza` / `terraza123`) se creaba también en producción con una clave pública | `backend/seeds/seed.py`, `render.yaml` | Ahora la clave sale de `ADMIN_PASSWORD`; en producción no se crea el administrador sin ella y, si existe, su clave se rota con el valor de la variable |
 | Media | El campo `web` del perfil acepta cualquier esquema (por ejemplo `javascript:`) | `backend/app/schemas/panel.py` | Aceptar solo http/https o un dominio sin esquema |
 | Media | `POST /restaurantes/{slug}/reservas` no tiene límite de frecuencia | `backend/app/routers/reservas.py` | Límite por IP y tope por teléfono y fecha |
 | Media | `POST /auth/login` no tiene límite de frecuencia y cada intento cuesta 200 000 iteraciones de PBKDF2 | `backend/app/routers/auth.py` | Límite por IP y por usuario |

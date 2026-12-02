@@ -105,7 +105,7 @@ Con el servidor en marcha:
 | Documentación interactiva (Swagger) | http://localhost:8000/api/v1/docs |
 | Contrato OpenAPI | http://localhost:8000/api/v1/openapi.json |
 
-**Usuario de prueba del panel:** `La Terraza` / `terraza123`
+**Usuario de prueba del panel (local):** `La Terraza` / `terraza123`. En producción la clave es la variable `ADMIN_PASSWORD` de Render.
 
 ### Variables de entorno
 
