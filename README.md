@@ -20,6 +20,8 @@ Proyecto desarrollado para la asignatura **Mantenimiento de Software** (Ingenier
 
 **API publicada:** https://reservaya-api-07i6.onrender.com/api/v1/docs · estado en [`/api/v1/health`](https://reservaya-api-07i6.onrender.com/api/v1/health)
 
+**Frontend:** https://reservayaok.netlify.app · repositorio [KevinnC18/ReservaYa](https://github.com/KevinnC18/ReservaYa), que consume esta API a través de un proxy de Netlify.
+
 > El plan gratuito de Render se duerme tras un rato sin uso: la primera petición puede tardar hasta un minuto. La base de datos gratuita vence a los 30 días de creada.
 
 ## Contenido
@@ -30,6 +32,7 @@ Proyecto desarrollado para la asignatura **Mantenimiento de Software** (Ingenier
 - [Primeros pasos](#primeros-pasos)
 - [Referencia de la API](#referencia-de-la-api)
 - [Arquitectura](#arquitectura)
+- [Seguridad](#seguridad)
 - [Pruebas y calidad](#pruebas-y-calidad)
 - [Despliegue](#despliegue)
 - [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
@@ -116,6 +119,7 @@ Se definen en `backend/.env` (hay una plantilla en `backend/.env.example`).
 | `ENV` | Entorno: `dev`, `test` o `prod` | `dev` |
 | `DATABASE_URL` | Conexión a la base de datos. Acepta `postgres://` y `postgresql://` | `sqlite:///./reservaya.db` |
 | `SECRET_KEY` | Clave que firma los tokens del panel. **Obligatoria en producción** (mínimo 32 caracteres) | clave de desarrollo |
+| `ADMIN_PASSWORD` | Clave del administrador de demostración. **Obligatoria en producción**; en local, si falta, se usa `terraza123` | sin valor |
 | `TOKEN_HORAS` | Duración de la sesión del administrador, en horas | `8` |
 | `CORS_ORIGINS` | Orígenes permitidos por CORS, separados por coma | vacío (solo mismo origen) |
 
@@ -161,7 +165,6 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/reserv
 | HTTP | `detail` | Cuándo |
 |---|---|---|
 | 401 | `credenciales_invalidas` | Usuario o contraseña incorrectos |
-| 429 | `demasiados_intentos` | Demasiados inicios de sesión fallidos desde la misma IP (se libera a los 10 minutos) |
 | 401 | `no_autenticado` | Falta el token, está vencido o fue alterado |
 | 404 | `restaurante_no_encontrado` | El restaurante no existe |
 | 404 | `reserva_no_encontrada` | La reserva no existe o no es de tu restaurante |
@@ -169,6 +172,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/reserv
 | 409 | `sin_mesa_disponible` | No queda mesa para ese número de personas a esa hora |
 | 409 | `cambio_de_estado_invalido` | Por ejemplo, confirmar una reserva ya cancelada |
 | 422 | `fecha_fuera_de_rango` | Fecha pasada o más allá de la antelación permitida |
+| 422 | lista de errores de validación | Datos inválidos en el cuerpo o la consulta: un precio distinto de `$`, `$$` o `$$$`, o una web con un esquema que no sea http(s) |
+| 429 | `demasiados_intentos` | Demasiados inicios de sesión fallidos desde la misma IP (se libera a los 10 minutos) |
 
 ### Reglas de negocio
 
@@ -202,6 +207,17 @@ flowchart LR
 | Seguridad | `app/core/seguridad.py` | `HashContrasena`, `FirmadorTokens` |
 | Rutas | `app/routers/` | Una por recurso: restaurantes, reservas, auth, admin y health |
 
+## Seguridad
+
+- **Contraseñas** con PBKDF2-SHA256, 200 000 iteraciones y sal aleatoria por usuario.
+- **Sesión** con un token firmado con HMAC-SHA256 que vence a las 8 horas.
+- **Límite de intentos** en `POST /auth/login`: tras 5 fallos del mismo usuario desde una IP, o 20 fallos desde una IP, responde `429` durante 10 minutos. El contador vive en la memoria del proceso, así que sirve para una sola instancia.
+- **Aislamiento**: cada administrador solo ve y modifica su propio restaurante.
+- **Producción**: la aplicación no arranca sin una `SECRET_KEY` propia de al menos 32 caracteres, y el administrador de demostración solo se crea si se define `ADMIN_PASSWORD`.
+- **Entrada validada**: el campo `web` del perfil rechaza esquemas como `javascript:`; la imagen debe ser una URL http(s).
+
+Los hallazgos de la última revisión y su estado están en [`docs/auditoria.md`](docs/auditoria.md).
+
 ## Pruebas y calidad
 
 ```bash
@@ -215,6 +231,16 @@ ruff format .       # formato
 - Si se define `TEST_DATABASE_URL` con una URL de PostgreSQL (la base debe terminar en `_test`), corren contra PostgreSQL, incluidas las pruebas de concurrencia.
 - El contrato `docs/api/openapi.json` se regenera con `python -m scripts.export_openapi`; una prueba falla si quedó desactualizado.
 
+### Pruebas con Postman
+
+La carpeta [`docs/api/postman`](docs/api/postman) tiene una colección con 21 peticiones y 54 verificaciones que cubren las cinco historias. Se importa en Postman o se ejecuta desde la terminal:
+
+```bash
+npx newman run docs/api/postman/ReservaYa-API-Pruebas.postman_collection.json
+```
+
+Apunta a la API publicada; para las pruebas del panel hay que poner en la variable `clave` el valor de `ADMIN_PASSWORD`. La colección crea una reserva de prueba y la cancela al final.
+
 ### Integración continua
 
 Cada Pull Request y cada `push` a `main` ejecutan en GitHub Actions: instalación, lint y formato con Ruff, migraciones, pruebas con cobertura sobre **PostgreSQL 16** y una segunda pasada sobre SQLite.
@@ -224,9 +250,10 @@ Cada Pull Request y cada `push` a `main` ejecutan en GitHub Actions: instalació
 El archivo [`render.yaml`](render.yaml) define el despliegue en [Render](https://render.com) como *Blueprint*:
 
 1. En Render: **New → Blueprint** y elegir este repositorio.
-2. Render crea el servicio `reservaya-api` y la base `reservaya-db`, genera `SECRET_KEY` y conecta `DATABASE_URL`.
+2. Render crea el servicio `reservaya-api` y la base `reservaya-db`, genera `SECRET_KEY` y `ADMIN_PASSWORD` y conecta `DATABASE_URL`.
 3. Al arrancar se ejecutan `alembic upgrade head` y `python -m seeds.seed`; la carga de datos es idempotente y no pisa lo que el administrador ya haya cambiado.
 4. Verificar con `GET /api/v1/health`.
+5. La clave del panel se lee en Render, en el servicio `reservaya-api`, pestaña **Environment**, variable `ADMIN_PASSWORD`.
 
 ## Flujo de trabajo con Git
 
@@ -248,7 +275,7 @@ El archivo [`render.yaml`](render.yaml) define el despliegue en [Render](https:/
 ├── .github/workflows/ci.yml     Integración continua
 ├── backend/
 │   ├── app/
-│   │   ├── core/                Configuración, seguridad y reloj inyectable
+│   │   ├── core/                Configuración, seguridad, límite de intentos y reloj inyectable
 │   │   ├── db/                  Sesión y base declarativa de SQLAlchemy
 │   │   ├── models/              Tablas
 │   │   ├── routers/             Endpoints
@@ -260,7 +287,9 @@ El archivo [`render.yaml`](render.yaml) define el despliegue en [Render](https:/
 │   ├── scripts/                 Exportación del contrato OpenAPI
 │   ├── seeds/                   Carga inicial de datos de ejemplo
 │   └── tests/                   Pruebas automáticas
-├── docs/api/openapi.json        Contrato de la API
+├── docs/
+│   ├── api/                 Contrato OpenAPI y colección de Postman
+│   └── auditoria.md         Hallazgos de la revisión del backend
 └── render.yaml                  Despliegue en Render
 ```
 
