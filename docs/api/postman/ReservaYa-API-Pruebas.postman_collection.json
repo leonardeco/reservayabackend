@@ -1,0 +1,299 @@
+{
+  "info": {
+    "name": "ReservaYa API - Pruebas",
+    "description": "Pruebas automáticas de la API de ReservaYa (HU01 a HU05) contra la versión publicada en Render. Se ejecutan de arriba hacia abajo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://reservaya-api-07i6.onrender.com/api/v1" },
+    { "key": "slug", "value": "la-terraza" },
+    { "key": "usuario", "value": "La Terraza" },
+    { "key": "clave", "value": "terraza123" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fecha de las pruebas: dentro de 3 días (la API acepta hasta 60 días hacia adelante).",
+          "const d = new Date();",
+          "d.setDate(d.getDate() + 3);",
+          "pm.collectionVariables.set('fecha', d.toISOString().slice(0, 10));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Salud del servicio",
+      "item": [
+        {
+          "name": "GET /health",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('El servicio está ok', () => pm.expect(pm.response.json().status).to.eql('ok'));",
+            "pm.test('La base de datos está conectada', () => pm.expect(pm.response.json().db).to.eql('ok'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "HU01 - Consultar restaurantes y disponibilidad",
+      "item": [
+        {
+          "name": "GET /restaurantes (catálogo completo)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const lista = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Devuelve los 5 restaurantes', () => pm.expect(lista).to.have.lengthOf(5));",
+            "pm.test('Cada restaurante trae slug, nombre y categoría', () => lista.forEach(r => pm.expect(r).to.include.keys('slug', 'nombre', 'categoria')));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes" }
+        },
+        {
+          "name": "GET /restaurantes?categoria=Italiana (filtro)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const lista = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Todos son de categoría Italiana', () => { pm.expect(lista.length).to.be.above(0); lista.forEach(r => pm.expect(r.categoria).to.eql('Italiana')); });"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes?categoria=Italiana" }
+        },
+        {
+          "name": "GET /restaurantes?q=terraza (búsqueda)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const lista = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Encuentra La Terraza', () => pm.expect(lista.map(r => r.slug)).to.include('la-terraza'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes?q=terraza" }
+        },
+        {
+          "name": "GET /restaurantes/{slug} (detalle)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const r = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Es La Terraza', () => pm.expect(r.slug).to.eql('la-terraza'));",
+            "pm.test('El precio está entre 1 y 3', () => pm.expect(r.precio_nivel).to.be.within(1, 3));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes/{{slug}}" }
+        },
+        {
+          "name": "GET /restaurantes/no-existe (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 404', () => pm.response.to.have.status(404));",
+            "pm.test('Código restaurante_no_encontrado', () => pm.expect(pm.response.json().detail).to.eql('restaurante_no_encontrado'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes/no-existe" }
+        },
+        {
+          "name": "GET /disponibilidad (fecha válida)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const d = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Trae franjas del día', () => pm.expect(d.franjas.length).to.be.above(0));",
+            "pm.test('Cada franja es libre o agotada', () => d.franjas.forEach(f => pm.expect(['libre', 'agotada']).to.include(f.estado)));",
+            "pm.test('Las horas tienen formato HH:MM', () => d.franjas.forEach(f => pm.expect(f.hora).to.match(/^\\d{2}:\\d{2}$/)));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes/{{slug}}/disponibilidad?fecha={{fecha}}&personas=2" }
+        },
+        {
+          "name": "GET /disponibilidad (fecha pasada, 422)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 422', () => pm.response.to.have.status(422));",
+            "pm.test('Código fecha_fuera_de_rango', () => pm.expect(pm.response.json().detail).to.eql('fecha_fuera_de_rango'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/restaurantes/{{slug}}/disponibilidad?fecha=2020-01-01&personas=2" }
+        }
+      ]
+    },
+    {
+      "name": "HU02 - Realizar una reserva",
+      "item": [
+        {
+          "name": "POST /reservas (crear reserva)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const r = pm.response.json();",
+            "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+            "pm.test('Código de confirmación RY-AAAAMMDD-NNNN', () => pm.expect(r.codigo).to.match(/^RY-\\d{8}-\\d{4}$/));",
+            "pm.test('El servidor asignó una mesa', () => pm.expect(r.mesa).to.be.a('string').and.not.empty);",
+            "pm.test('Reserva confirmada', () => pm.expect(r.estado).to.eql('Confirmada'));",
+            "pm.collectionVariables.set('codigoReserva', r.codigo);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fecha\": \"{{fecha}}\",\n  \"hora\": \"12:00\",\n  \"personas\": 2,\n  \"nombre\": \"Prueba Postman\",\n  \"telefono\": \"+57 300 111 2233\",\n  \"correo\": \"prueba@correo.com\",\n  \"notas\": \"Reserva creada por las pruebas automáticas\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/restaurantes/{{slug}}/reservas"
+          }
+        },
+        {
+          "name": "POST /reservas (datos inválidos, 422)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 422', () => pm.response.to.have.status(422));",
+            "pm.test('No crea la reserva', () => pm.expect(pm.response.json().codigo).to.be.undefined);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fecha\": \"{{fecha}}\",\n  \"hora\": \"12:00\",\n  \"personas\": 2,\n  \"nombre\": \"A\",\n  \"telefono\": \"abc\",\n  \"correo\": \"no-es-un-correo\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/restaurantes/{{slug}}/reservas"
+          }
+        },
+        {
+          "name": "POST /reservas (fuera de horario, 409)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+            "pm.test('Código fuera_de_horario', () => pm.expect(pm.response.json().detail).to.eql('fuera_de_horario'));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fecha\": \"{{fecha}}\",\n  \"hora\": \"03:00\",\n  \"personas\": 2,\n  \"nombre\": \"Prueba Postman\",\n  \"telefono\": \"+57 300 111 2233\",\n  \"correo\": \"prueba@correo.com\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/restaurantes/{{slug}}/reservas"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU03 - Iniciar sesión del administrador",
+      "item": [
+        {
+          "name": "POST /auth/login (credenciales correctas)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const r = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Entrega un token Bearer', () => { pm.expect(r.tipo).to.eql('Bearer'); pm.expect(r.token).to.be.a('string').and.not.empty; });",
+            "pm.test('Corresponde al restaurante La Terraza', () => pm.expect(r.slug).to.eql('la-terraza'));",
+            "pm.collectionVariables.set('token', r.token);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"password\": \"{{clave}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "POST /auth/login (contraseña incorrecta, 401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+            "pm.test('Código credenciales_invalidas', () => pm.expect(pm.response.json().detail).to.eql('credenciales_invalidas'));",
+            "pm.test('No entrega token', () => pm.expect(pm.response.json().token).to.be.undefined);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"password\": \"clave-incorrecta\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU04 - Ocupación y reservas (panel)",
+      "item": [
+        {
+          "name": "GET /admin/reservas (sin token, 401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+            "pm.test('Código no_autenticado', () => pm.expect(pm.response.json().detail).to.eql('no_autenticado'));"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/reservas" }
+        },
+        {
+          "name": "GET /admin/reservas (con token)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const d = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Trae el resumen del día', () => pm.expect(d.resumen).to.include.keys('reservas_hoy', 'mesas_totales', 'mesas_disponibles', 'ocupacion', 'pendientes'));",
+            "const mia = d.reservas.find(r => r.codigo === pm.collectionVariables.get('codigoReserva'));",
+            "pm.test('Aparece la reserva creada en HU02', () => pm.expect(mia).to.not.be.undefined);",
+            "if (mia) pm.collectionVariables.set('reservaId', mia.id);"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/reservas?fecha={{fecha}}" }
+        },
+        {
+          "name": "PATCH /admin/reservas/{id} (cancelar)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('La reserva queda Cancelada', () => pm.expect(pm.response.json().estado).to.eql('Cancelada'));"
+          ] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"Cancelada\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/admin/reservas/{{reservaId}}"
+          }
+        },
+        {
+          "name": "PATCH /admin/reservas/{id} (confirmar una cancelada, 409)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+            "pm.test('Código cambio_de_estado_invalido', () => pm.expect(pm.response.json().detail).to.eql('cambio_de_estado_invalido'));"
+          ] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"Confirmada\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/admin/reservas/{{reservaId}}"
+          }
+        },
+        {
+          "name": "GET /admin/estadisticas",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const d = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Ocupación de los 7 días de la semana', () => pm.expect(d.ocupacion_semanal).to.have.lengthOf(7));",
+            "pm.test('Los porcentajes están entre 0 y 100', () => d.ocupacion_semanal.forEach(x => pm.expect(x.porcentaje).to.be.within(0, 100)));",
+            "pm.test('Trae reservas del mes y calificación', () => pm.expect(d).to.include.keys('reservas_mes', 'calificacion', 'franjas'));"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/estadisticas" }
+        }
+      ]
+    },
+    {
+      "name": "HU05 - Perfil del restaurante",
+      "item": [
+        {
+          "name": "GET /admin/restaurante (ver perfil)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "const p = pm.response.json();",
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Es el perfil de La Terraza', () => pm.expect(p.nombre).to.include('La Terraza'));",
+            "pm.test('El precio es $, $$ o $$$', () => pm.expect(['$', '$$', '$$$']).to.include(p.precio));",
+            "pm.collectionVariables.set('perfilJson', JSON.stringify(p));"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/restaurante" }
+        },
+        {
+          "name": "PUT /admin/restaurante (guardar perfil)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+            "pm.test('Devuelve el perfil guardado', () => pm.expect(pm.response.json().nombre).to.be.a('string').and.not.empty);"
+          ] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{{perfilJson}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/admin/restaurante"
+          }
+        },
+        {
+          "name": "PUT /admin/restaurante (precio inválido, 422)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Responde 422', () => pm.response.to.have.status(422));"
+          ] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"La Terraza\",\n  \"categoria\": \"Italiana\",\n  \"descripcion\": \"Descripción\",\n  \"direccion\": \"El Poblado, Medellín\",\n  \"telefono\": \"+57 604 234 5678\",\n  \"web\": \"laterraza.com.co\",\n  \"horario\": \"Lun-Dom 12:00-23:00\",\n  \"precio\": \"$$$$\",\n  \"imagen\": \"https://ejemplo.com/a.jpg\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/admin/restaurante"
+          }
+        }
+      ]
+    }
+  ]
+}
