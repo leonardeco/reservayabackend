@@ -1,8 +1,4 @@
-"""Errores de negocio. Cada uno sabe qué código HTTP le corresponde.
-
-Los routers no traducen excepciones una por una: `main.py` registra un único
-manejador para `ErrorDeNegocio` y responde {"detail": codigo} con el status de la clase.
-"""
+"""Errores de negocio, cada uno con su código HTTP."""
 
 
 class ErrorDeNegocio(Exception):

@@ -25,7 +25,7 @@ uvicorn app.main:app --reload --port 8000
 - Salud: http://localhost:8000/api/v1/health
 - Documentación interactiva (Swagger): http://localhost:8000/api/v1/docs
 
-Usuario de prueba del panel: **La Terraza** / **terraza123** (los mismos que muestra el login del prototipo).
+Usuario de prueba del panel: **La Terraza** / **terraza123**.
 
 ## Endpoints
 

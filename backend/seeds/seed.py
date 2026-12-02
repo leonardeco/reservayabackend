@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from app.core.seguridad import HashContrasena
 from app.db.session import SessionLocal
 from app.models import Administrador, HorarioTurno, Mesa, Reserva, Restaurante
+from app.models.restaurante import indexar_busqueda
 from app.services.auth import normalizar_usuario
-from app.services.restaurantes import actualizar_texto_busqueda
 
 RESTAURANTES: list[dict] = [
     {
@@ -166,8 +166,7 @@ def _sembrar_mesas_y_turnos(db: Session, restaurante: Restaurante) -> None:
                 )
 
 
-# Administrador de demostración: son las mismas credenciales que el login del
-# prototipo muestra en pantalla, por eso pueden estar aquí.
+# Administrador de demostración.
 ADMIN_DEMO = {"slug": "la-terraza", "usuario": "laterraza", "password": "terraza123"}  # noqa: S105
 
 # Reservas de hoy para La Terraza: (cliente, teléfono, hora, personas, mesa, estado).
@@ -254,7 +253,7 @@ def sembrar(db: Session, hoy: date | None = None) -> int:
             # Solo al crear: si el administrador ya editó el perfil, no se pisa.
             for campo, valor in datos.items():
                 setattr(restaurante, campo, valor)
-        actualizar_texto_busqueda(restaurante)
+        indexar_busqueda(restaurante)
         db.flush()
         _sembrar_mesas_y_turnos(db, restaurante)
     _sembrar_admin(db)

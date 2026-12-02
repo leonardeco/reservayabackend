@@ -18,7 +18,7 @@ Notas = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 
 class ReservaCrear(BaseModel):
-    """Lo que envía el formulario de reserva (mismos campos que ReservationService del front)."""
+    """Datos que envía el formulario de reserva."""
 
     model_config = ConfigDict(extra="forbid")
 

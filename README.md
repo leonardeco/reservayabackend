@@ -9,7 +9,6 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1-D71F00)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-![Cobertura](https://img.shields.io/badge/cobertura-99%25-brightgreen)
 
 </div>
 
@@ -140,16 +139,16 @@ Todas las rutas empiezan por `/api/v1`. Las rutas `/admin/*` exigen la cabecera 
 ### Ejemplo
 
 ```bash
-# 1. Disponibilidad de La Terraza para 2 personas
+# Disponibilidad de La Terraza para 2 personas
 curl "http://localhost:8000/api/v1/restaurantes/la-terraza/disponibilidad?fecha=2026-12-04&personas=2"
 
-# 2. Reservar
+# Crear una reserva
 curl -X POST http://localhost:8000/api/v1/restaurantes/la-terraza/reservas \
   -H "Content-Type: application/json" \
   -d '{"fecha":"2026-12-04","hora":"19:30","personas":2,"nombre":"Juan García",
        "telefono":"+57 300 000 0001","correo":"juan@correo.com","notas":"Cumpleaños"}'
 
-# 3. Iniciar sesión como administrador y consultar las reservas del día
+# Iniciar sesión como administrador y consultar las reservas del día
 TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"usuario":"La Terraza","password":"terraza123"}' | python -c "import sys,json; print(json.load(sys.stdin)['token'])")
@@ -180,7 +179,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/reserv
 
 ## Arquitectura
 
-El código está organizado por capas y orientado a objetos: las rutas reciben la petición y delegan en servicios, que concentran las reglas de negocio y son los únicos que hablan con los modelos.
+Las rutas reciben la petición y delegan en servicios, que concentran las reglas de negocio y son los únicos que hablan con los modelos.
 
 ```mermaid
 flowchart LR
@@ -206,7 +205,7 @@ flowchart LR
 
 ```bash
 cd backend
-pytest              # 87 pruebas con reporte de cobertura (mínimo exigido: 70 %)
+pytest              # pruebas con reporte de cobertura (mínimo exigido: 70 %)
 ruff check .        # lint
 ruff format .       # formato
 ```
@@ -214,7 +213,6 @@ ruff format .       # formato
 - Por defecto las pruebas usan SQLite en un directorio temporal.
 - Si se define `TEST_DATABASE_URL` con una URL de PostgreSQL (la base debe terminar en `_test`), corren contra PostgreSQL, incluidas las pruebas de concurrencia.
 - El contrato `docs/api/openapi.json` se regenera con `python -m scripts.export_openapi`; una prueba falla si quedó desactualizado.
-- La cobertura actual ronda el **99 %**.
 
 ### Integración continua
 
@@ -228,8 +226,6 @@ El archivo [`render.yaml`](render.yaml) define el despliegue en [Render](https:/
 2. Render crea el servicio `reservaya-api` y la base `reservaya-db`, genera `SECRET_KEY` y conecta `DATABASE_URL`.
 3. Al arrancar se ejecutan `alembic upgrade head` y `python -m seeds.seed`; la carga de datos es idempotente y no pisa lo que el administrador ya haya cambiado.
 4. Verificar con `GET /api/v1/health`.
-
-> El plan gratuito de Render se duerme tras un rato sin uso, por lo que la primera petición puede tardar unos segundos.
 
 ## Flujo de trabajo con Git
 

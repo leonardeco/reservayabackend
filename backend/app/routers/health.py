@@ -16,7 +16,7 @@ def health(db: DbSession) -> dict[str, str]:
     try:
         db.execute(text("SELECT 1"))
     except SQLAlchemyError as exc:
-        logger.exception("health_db_check_failed")
+        logger.exception("falló la comprobación de la base de datos")
         raise HTTPException(
             status_code=503, detail={"status": "error", "db": "unavailable"}
         ) from exc

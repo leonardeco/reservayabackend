@@ -89,7 +89,6 @@ class ReservaService:
         libres = [m for m in mesas_compatibles(mesas, personas) if m.id not in ocupadas]
         if not libres:
             raise SinMesaDisponible()
-        # La mesa más pequeña que sirva: deja las grandes para los grupos.
         return min(libres, key=lambda m: (m.capacidad_max, m.id))
 
     def _generar_codigo(self, fecha: date) -> str:

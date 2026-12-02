@@ -5,12 +5,6 @@ from sqlalchemy.orm import Session
 
 from app.core.texto import normalizar_texto
 from app.models import Restaurante
-from app.models.restaurante import indexar_busqueda
-
-
-def actualizar_texto_busqueda(restaurante: Restaurante) -> None:
-    """Recalcula los índices sin esperar al flush (el modelo también lo hace al guardar)."""
-    indexar_busqueda(restaurante)
 
 
 def listar_restaurantes(

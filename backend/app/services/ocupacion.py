@@ -1,8 +1,4 @@
-"""Qué mesas están ocupadas a una hora dada.
-
-Una reserva ocupa su mesa desde la hora reservada durante `duracion_franja_min`
-(90 min por defecto). Dos reservas chocan si sus intervalos se solapan.
-"""
+"""Ocupación de mesas: una reserva ocupa su mesa durante `duracion_franja_min`."""
 
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta

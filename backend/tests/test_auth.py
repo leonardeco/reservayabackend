@@ -43,7 +43,7 @@ def test_login_correcto_devuelve_token(api, restaurante, db_session):
     assert cuerpo["tipo"] == "Bearer" and cuerpo["token"].count(".") == 1
     assert cuerpo["usuario"] == "laterraza"
     assert cuerpo["restaurante"] == "La Terraza" and cuerpo["slug"] == "la-terraza"
-    assert cuerpo["vence"].startswith("2026-11-09T23:00:00")  # 8 horas después
+    assert cuerpo["vence"].startswith("2026-11-09T23:00:00")
 
 
 @pytest.mark.parametrize("usuario", ["La Terraza", "la terraza", "laterraza", " LaTerraza "])
@@ -105,7 +105,7 @@ def test_hash_de_contrasena():
     assert guardado.startswith("pbkdf2_sha256$200000$")
     assert HashContrasena.verificar("secreta", guardado)
     assert not HashContrasena.verificar("otra", guardado)
-    assert guardado != HashContrasena.generar("secreta")  # sal distinta cada vez
+    assert guardado != HashContrasena.generar("secreta")
     assert not HashContrasena.verificar("secreta", "mal-formado")
     assert not HashContrasena.verificar("secreta", "md5$1$a$b")
 
