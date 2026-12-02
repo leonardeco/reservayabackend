@@ -161,6 +161,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/admin/reserv
 | HTTP | `detail` | Cuándo |
 |---|---|---|
 | 401 | `credenciales_invalidas` | Usuario o contraseña incorrectos |
+| 429 | `demasiados_intentos` | Demasiados inicios de sesión fallidos desde la misma IP (se libera a los 10 minutos) |
 | 401 | `no_autenticado` | Falta el token, está vencido o fue alterado |
 | 404 | `restaurante_no_encontrado` | El restaurante no existe |
 | 404 | `reserva_no_encontrada` | La reserva no existe o no es de tu restaurante |

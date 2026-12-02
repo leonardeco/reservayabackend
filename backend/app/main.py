@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.limitador import LimitadorDeIntentos
 from app.routers import admin, auth, health, reservas, restaurantes
 from app.services.errores import ErrorDeNegocio
 
@@ -22,6 +23,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
     app.add_exception_handler(ErrorDeNegocio, _error_de_negocio)
+    app.state.limitador = LimitadorDeIntentos()
 
     origenes = get_settings().lista_cors
     if origenes:

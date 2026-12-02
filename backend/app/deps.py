@@ -1,11 +1,12 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.limitador import LimitadorDeIntentos
 from app.core.reloj import Ahora
 from app.core.seguridad import FirmadorTokens
 from app.db.session import SessionLocal
@@ -31,6 +32,13 @@ def get_firmador() -> FirmadorTokens:
 
 
 Firmador = Annotated[FirmadorTokens, Depends(get_firmador)]
+
+
+def get_limitador(request: Request) -> LimitadorDeIntentos:
+    return request.app.state.limitador
+
+
+Limitador = Annotated[LimitadorDeIntentos, Depends(get_limitador)]
 
 _bearer = HTTPBearer(auto_error=False)
 
