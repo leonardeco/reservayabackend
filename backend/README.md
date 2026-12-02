@@ -84,7 +84,7 @@ El archivo `render.yaml` (en la raíz del repositorio) crea la API y su base Pos
 1. En Render: **New → Blueprint** y elegir el repositorio.
 2. Render crea `reservaya-api` y `reservaya-db`, genera `SECRET_KEY` y conecta `DATABASE_URL`.
 3. Al arrancar corre `alembic upgrade head` y `python -m seeds.seed`, así que la base queda lista con datos de ejemplo.
-4. Probar `https://reservaya-api.onrender.com/api/v1/health`.
+4. La API queda en `https://reservaya-api-07i6.onrender.com` (Render agrega un sufijo si el nombre corto ya está tomado). Probar `/api/v1/health` y `/api/v1/docs`.
 
 El plan gratuito se duerme tras un rato sin uso: la primera petición tarda unos segundos en responder.
 

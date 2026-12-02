@@ -19,6 +19,10 @@ Proyecto desarrollado para la asignatura **Mantenimiento de Software** (Ingenier
 
 ---
 
+**API publicada:** https://reservaya-api-07i6.onrender.com/api/v1/docs · estado en [`/api/v1/health`](https://reservaya-api-07i6.onrender.com/api/v1/health)
+
+> El plan gratuito de Render se duerme tras un rato sin uso: la primera petición puede tardar hasta un minuto. La base de datos gratuita vence a los 30 días de creada.
+
 ## Contenido
 
 - [Características](#características)
