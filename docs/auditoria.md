@@ -9,9 +9,9 @@ Verificaciones automáticas: `ruff` sin avisos, 87 pruebas en verde (cobertura 9
 | Severidad | Hallazgo | Dónde | Corrección propuesta |
 |---|---|---|---|
 | Alta (corregida) | El administrador de demostración (`laterraza` / `terraza123`) se creaba también en producción con una clave pública | `backend/seeds/seed.py`, `render.yaml` | Ahora la clave sale de `ADMIN_PASSWORD`; en producción no se crea el administrador sin ella y, si existe, su clave se rota con el valor de la variable |
-| Media | El campo `web` del perfil acepta cualquier esquema (por ejemplo `javascript:`) | `backend/app/schemas/panel.py` | Aceptar solo http/https o un dominio sin esquema |
+| Media (corregida) | El campo `web` del perfil aceptaba cualquier esquema (por ejemplo `javascript:`) | `backend/app/schemas/panel.py` | Ahora solo acepta vacío, un dominio suelto o una URL http(s) |
 | Media | `POST /restaurantes/{slug}/reservas` no tiene límite de frecuencia | `backend/app/routers/reservas.py` | Límite por IP y tope por teléfono y fecha |
-| Media | `POST /auth/login` no tiene límite de frecuencia y cada intento cuesta 200 000 iteraciones de PBKDF2 | `backend/app/routers/auth.py` | Límite por IP y por usuario |
+| Media (corregida) | `POST /auth/login` no tenía límite de frecuencia y cada intento cuesta 200 000 iteraciones de PBKDF2 | `backend/app/routers/auth.py` | Ahora se bloquea tras 5 fallos por IP y usuario, o 20 por IP, durante 10 minutos (respuesta 429) |
 | Baja | Hora de reserva fuera de la rejilla de franjas y zona horaria descartada sin aviso | `backend/app/services/reservas.py` | Validar contra las franjas y rechazar horas con zona horaria |
 | Baja | Un token con caracteres no ASCII produce 500 en lugar de 401 | `backend/app/core/seguridad.py` | Comparar las firmas codificadas a bytes |
 | Baja | Colisión de códigos de reserva entre restaurantes concurrentes termina en 500 | `backend/app/services/reservas.py` | Capturar `IntegrityError` y reintentar |
