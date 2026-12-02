@@ -1,9 +1,10 @@
 """Esquemas del panel del administrador."""
 
+import re
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
 EtiquetaEstado = Literal["Pendiente", "Confirmada", "Cancelada"]
 
@@ -59,6 +60,17 @@ class Estadisticas(BaseModel):
     franjas: list[FranjaHoraria]
 
 
+_ESQUEMA = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
+_HTTP = re.compile(r"^https?://\S+$", re.IGNORECASE)
+
+
+def _sin_esquema_peligroso(valor: str) -> str:
+    """Acepta vacío, un dominio suelto o una URL http(s); rechaza javascript:, data:, etc."""
+    if _ESQUEMA.match(valor) and not _HTTP.match(valor):
+        raise ValueError("la web debe ser una dirección http(s) o un dominio")
+    return valor
+
+
 def _texto(maximo: int, minimo: int = 1):
     return Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=minimo, max_length=maximo)
@@ -88,7 +100,7 @@ class PerfilActualizar(BaseModel):
     descripcion: _texto(1000)
     direccion: _texto(160)
     telefono: _texto(30)
-    web: _texto(160, 0)
+    web: Annotated[_texto(160, 0), AfterValidator(_sin_esquema_peligroso)]
     horario: _texto(160)
     precio: Literal["$", "$$", "$$$"]
     imagen: Annotated[

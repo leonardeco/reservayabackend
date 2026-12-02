@@ -189,3 +189,20 @@ def test_guardar_perfil_persiste(panel, restaurante, db_session):
 )
 def test_perfil_valida_datos(panel, cambio):
     assert panel.put(f"{BASE}/restaurante", json=PERFIL_NUEVO | cambio).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "web", ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "vbscript:x"]
+)
+def test_perfil_rechaza_webs_con_esquema_peligroso(panel, web):
+    r = panel.put(f"{BASE}/restaurante", json=PERFIL_NUEVO | {"web": web})
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "web",
+    ["", "laterraza.co", "www.laterraza.co/menu", "https://laterraza.co", "HTTP://laterraza.co"],
+)
+def test_perfil_acepta_dominio_http_o_vacio(panel, web):
+    r = panel.put(f"{BASE}/restaurante", json=PERFIL_NUEVO | {"web": web})
+    assert r.status_code == 200 and r.json()["web"] == web
