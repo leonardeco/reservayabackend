@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.core.limitador import LimitadorDeIntentos
 from app.core.reloj import get_ahora
 from app.core.seguridad import FirmadorTokens, HashContrasena, TokenInvalido
 from app.deps import AdminActual
@@ -130,3 +131,65 @@ def test_produccion_exige_secret_key():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, env="prod", secret_key="corta")
     assert Settings(_env_file=None, env="prod", secret_key="x" * 32).env == "prod"
+
+
+def _fallar(api, veces, usuario="La Terraza", ip="10.0.0.1"):
+    for _ in range(veces):
+        api.post(
+            LOGIN,
+            json={"usuario": usuario, "password": "mala"},
+            headers={"X-Forwarded-For": ip},
+        )
+
+
+def _entrar_desde(api, ip, password=CLAVE, usuario="La Terraza"):
+    return api.post(
+        LOGIN,
+        json={"usuario": usuario, "password": password},
+        headers={"X-Forwarded-For": ip},
+    )
+
+
+def test_login_se_bloquea_tras_cinco_fallos_del_mismo_usuario(api, restaurante, db_session):
+    crear_admin(db_session, restaurante, usuario="laterraza")
+    _fallar(api, 5)
+    r = _entrar_desde(api, "10.0.0.1")
+    assert r.status_code == 429 and r.json() == {"detail": "demasiados_intentos"}
+
+
+def test_el_bloqueo_no_afecta_a_otra_ip(api, restaurante, db_session):
+    crear_admin(db_session, restaurante, usuario="laterraza")
+    _fallar(api, 5)
+    assert _entrar_desde(api, "10.0.0.2").status_code == 200
+
+
+def test_login_correcto_reinicia_el_contador(api, restaurante, db_session):
+    crear_admin(db_session, restaurante, usuario="laterraza")
+    _fallar(api, 4)
+    assert _entrar_desde(api, "10.0.0.1").status_code == 200
+    _fallar(api, 4)
+    assert _entrar_desde(api, "10.0.0.1").status_code == 200
+
+
+def test_el_bloqueo_vence_con_la_ventana(api, restaurante, db_session):
+    crear_admin(db_session, restaurante, usuario="laterraza")
+    _fallar(api, 5)
+    api.app.dependency_overrides[get_ahora] = lambda: AHORA + timedelta(minutes=11)
+    assert _entrar_desde(api, "10.0.0.1").status_code == 200
+
+
+def test_una_ip_con_muchos_usuarios_distintos_se_bloquea(api, restaurante, db_session):
+    for i in range(20):
+        _fallar(api, 1, usuario=f"usuario{i}")
+    assert _entrar_desde(api, "10.0.0.1", usuario="otro").status_code == 429
+
+
+def test_limitador_cuenta_solo_la_ventana():
+    limitador = LimitadorDeIntentos(timedelta(minutes=10))
+    for _ in range(3):
+        limitador.registrar_fallo("k", AHORA)
+    assert limitador.bloqueado("k", 3, AHORA)
+    assert not limitador.bloqueado("k", 3, AHORA + timedelta(minutes=10))
+    limitador.registrar_fallo("k", AHORA)
+    limitador.limpiar("k")
+    assert not limitador.bloqueado("k", 1, AHORA)

@@ -29,6 +29,11 @@ class CredencialesInvalidas(ErrorDeNegocio):
     codigo = "credenciales_invalidas"
 
 
+class DemasiadosIntentos(ErrorDeNegocio):
+    status_code = 429
+    codigo = "demasiados_intentos"
+
+
 class NoAutenticado(ErrorDeNegocio):
     status_code = 401
     codigo = "no_autenticado"
