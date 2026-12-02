@@ -1,16 +1,18 @@
 """Siembra idempotente del catálogo inicial: python -m seeds.seed (desde backend/)."""
 
+import os
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.seguridad import HashContrasena
 from app.db.session import SessionLocal
 from app.models import Administrador, HorarioTurno, Mesa, Reserva, Restaurante
+from app.models.restaurante import indexar_busqueda
 from app.services.auth import normalizar_usuario
-from app.services.restaurantes import actualizar_texto_busqueda
 
 RESTAURANTES: list[dict] = [
     {
@@ -166,8 +168,8 @@ def _sembrar_mesas_y_turnos(db: Session, restaurante: Restaurante) -> None:
                 )
 
 
-# Administrador de demostración: son las mismas credenciales que el login del
-# prototipo muestra en pantalla, por eso pueden estar aquí.
+# Administrador de demostración. La clave de ejemplo solo vale fuera de producción;
+# en producción se define con la variable de entorno ADMIN_PASSWORD.
 ADMIN_DEMO = {"slug": "la-terraza", "usuario": "laterraza", "password": "terraza123"}  # noqa: S105
 
 # Reservas de hoy para La Terraza: (cliente, teléfono, hora, personas, mesa, estado).
@@ -190,17 +192,32 @@ RESERVAS_OTROS_DIAS: list[tuple[str, str, int]] = [
 CLIENTES = ["Camila Restrepo", "Andrés Molina", "Valentina Cruz", "Diego Herrera"]
 
 
+def clave_admin() -> str | None:
+    """ADMIN_PASSWORD si está definida; si no, la de ejemplo salvo en producción (None)."""
+    definida = os.environ.get("ADMIN_PASSWORD")
+    if definida:
+        return definida
+    return None if get_settings().env == "prod" else ADMIN_DEMO["password"]
+
+
 def _sembrar_admin(db: Session) -> None:
-    if db.scalar(select(Administrador.id).where(Administrador.usuario == ADMIN_DEMO["usuario"])):
+    clave = clave_admin()
+    if clave is None:
         return
-    restaurante = db.scalar(select(Restaurante).where(Restaurante.slug == ADMIN_DEMO["slug"]))
-    db.add(
-        Administrador(
-            usuario=ADMIN_DEMO["usuario"],
-            password_hash=HashContrasena.generar(ADMIN_DEMO["password"]),
-            restaurante_id=restaurante.id,
+    admin = db.scalar(select(Administrador).where(Administrador.usuario == ADMIN_DEMO["usuario"]))
+    if admin is None:
+        restaurante = db.scalar(select(Restaurante).where(Restaurante.slug == ADMIN_DEMO["slug"]))
+        db.add(
+            Administrador(
+                usuario=ADMIN_DEMO["usuario"],
+                password_hash=HashContrasena.generar(clave),
+                restaurante_id=restaurante.id,
+            )
         )
-    )
+    elif os.environ.get("ADMIN_PASSWORD") and not HashContrasena.verificar(
+        clave, admin.password_hash
+    ):
+        admin.password_hash = HashContrasena.generar(clave)
 
 
 def _sembrar_reservas_demo(db: Session, hoy: date) -> None:
@@ -254,7 +271,7 @@ def sembrar(db: Session, hoy: date | None = None) -> int:
             # Solo al crear: si el administrador ya editó el perfil, no se pisa.
             for campo, valor in datos.items():
                 setattr(restaurante, campo, valor)
-        actualizar_texto_busqueda(restaurante)
+        indexar_busqueda(restaurante)
         db.flush()
         _sembrar_mesas_y_turnos(db, restaurante)
     _sembrar_admin(db)

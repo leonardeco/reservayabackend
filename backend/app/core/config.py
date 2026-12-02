@@ -8,7 +8,7 @@ SECRET_KEY_DEV = "solo-para-desarrollo-local-no-usar-en-produccion"  # noqa: S10
 
 
 def normalize_database_url(url: str) -> str:
-    """Neon/Render entregan postgres:// o postgresql://; SQLAlchemy necesita el driver psycopg."""
+    """Render entrega postgres:// o postgresql://; SQLAlchemy necesita el driver psycopg."""
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix) :]
@@ -23,8 +23,7 @@ class Settings(BaseSettings):
     # Firma los tokens del panel. En producción se define en Render (SECRET_KEY).
     secret_key: str = SECRET_KEY_DEV
     token_horas: int = 8
-    # Orígenes extra permitidos por CORS, separados por coma. Vacío: solo mismo origen
-    # (Netlify reenvía /api/* a Render, así que normalmente no hace falta).
+    # Orígenes extra permitidos por CORS, separados por coma. Vacío: solo mismo origen.
     cors_origins: str = ""
 
     @field_validator("database_url")

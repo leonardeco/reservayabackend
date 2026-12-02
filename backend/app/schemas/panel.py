@@ -1,8 +1,4 @@
-"""Respuestas del panel del administrador.
-
-Los nombres de campo copian los del front (ReservaItem, DiaSemana, FranjaHoraria y el
-objeto `perfil` del componente Perfil) para conectarlo sin traducir nada.
-"""
+"""Esquemas del panel del administrador."""
 
 from datetime import date
 from typing import Annotated, Literal

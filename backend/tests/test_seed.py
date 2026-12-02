@@ -1,4 +1,5 @@
 from datetime import date
+from types import SimpleNamespace
 
 from sqlalchemy import func, select
 
@@ -46,6 +47,32 @@ def test_seed_crea_admin_de_la_terraza(db_session):
     terraza = db_session.get(Restaurante, admin.restaurante_id)
     assert admin.usuario == ADMIN_DEMO["usuario"] and terraza.slug == "la-terraza"
     assert HashContrasena.verificar(ADMIN_DEMO["password"], admin.password_hash)
+
+
+def test_seed_en_produccion_no_crea_admin_sin_clave(db_session, monkeypatch):
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    monkeypatch.setattr("seeds.seed.get_settings", lambda: SimpleNamespace(env="prod"))
+    sembrar(db_session, hoy=HOY)
+    assert _contar(db_session, Administrador) == 0
+
+
+def test_seed_usa_la_clave_de_la_variable_de_entorno(db_session, monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "clave-de-prueba-larga")
+    monkeypatch.setattr("seeds.seed.get_settings", lambda: SimpleNamespace(env="prod"))
+    sembrar(db_session, hoy=HOY)
+    admin = db_session.scalar(select(Administrador))
+    assert HashContrasena.verificar("clave-de-prueba-larga", admin.password_hash)
+    assert not HashContrasena.verificar(ADMIN_DEMO["password"], admin.password_hash)
+
+
+def test_seed_rota_la_clave_de_un_admin_existente(db_session, monkeypatch):
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    sembrar(db_session, hoy=HOY)
+    monkeypatch.setenv("ADMIN_PASSWORD", "otra-clave-de-prueba")
+    sembrar(db_session, hoy=HOY)
+    admin = db_session.scalar(select(Administrador))
+    assert HashContrasena.verificar("otra-clave-de-prueba", admin.password_hash)
+    assert _contar(db_session, Administrador) == 1
 
 
 def test_seed_reservas_demo_para_el_panel(db_session):

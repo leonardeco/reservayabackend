@@ -41,8 +41,6 @@ class PanelService:
         self.restaurante = restaurante
         self.hoy = ahora_local(restaurante, ahora_utc).date()
 
-    # --- HU04: reservas del día ---------------------------------------------------------
-
     def reservas_del_dia(self, fecha: date | None = None) -> ReservasDelDia:
         fecha = fecha or self.hoy
         reservas = list(
@@ -81,8 +79,6 @@ class PanelService:
         self.db.commit()
         etiquetas = {m.id: m.etiqueta for m in self._mesas_activas()}
         return self._a_panel(reserva, etiquetas)
-
-    # --- HU04: estadísticas -------------------------------------------------------------
 
     def estadisticas(self) -> Estadisticas:
         """Reservas del mes en curso, ocupación de la semana actual y reservas por hora.
@@ -124,8 +120,6 @@ class PanelService:
             franjas=[FranjaHoraria(hora=h, reservas=n) for h, n in sorted(por_hora.items())],
         )
 
-    # --- HU05: perfil del restaurante ---------------------------------------------------
-
     def perfil(self) -> Perfil:
         r = self.restaurante
         return Perfil(
@@ -155,8 +149,6 @@ class PanelService:
         # El slug no cambia: es la URL pública del restaurante y la usan las reservas.
         self.db.commit()
         return self.perfil()
-
-    # --- apoyo --------------------------------------------------------------------------
 
     def _mesas_activas(self) -> list[Mesa]:
         return list(

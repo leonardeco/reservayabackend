@@ -29,7 +29,7 @@ def build_engine(url: str) -> Engine:
         pool_size=5,
         max_overflow=5,
         pool_recycle=300,
-        # Neon puede tardar en despertar: sin timeout /health quedaría colgado.
+        # Una base dormida puede tardar en responder: sin timeout /health quedaría colgado.
         connect_args={"connect_timeout": 5},
     )
 

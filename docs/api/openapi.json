@@ -1111,7 +1111,7 @@
           "correo"
         ],
         "title": "ReservaCrear",
-        "description": "Lo que envía el formulario de reserva (mismos campos que ReservationService del front)."
+        "description": "Datos que envía el formulario de reserva."
       },
       "ReservaPanel": {
         "properties": {

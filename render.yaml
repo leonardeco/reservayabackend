@@ -1,6 +1,5 @@
-# Despliegue del backend en Render (Blueprint): New → Blueprint → elegir este repositorio.
-# Crea la API y una base PostgreSQL. Al arrancar aplica migraciones y carga los datos de ejemplo
-# (la carga es idempotente: no duplica ni pisa lo que el administrador ya cambió).
+# Blueprint de Render: crea la API y una base PostgreSQL. Al arrancar aplica las
+# migraciones y carga los datos de ejemplo (idempotente).
 services:
   - type: web
     name: reservaya-api
@@ -16,6 +15,8 @@ services:
       - key: ENV
         value: prod
       - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
         generateValue: true
       - key: DATABASE_URL
         fromDatabase:

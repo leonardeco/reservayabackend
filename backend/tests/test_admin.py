@@ -31,9 +31,6 @@ def panel(client, restaurante, db_session):
     return client
 
 
-# --- HU04: reservas del día ---------------------------------------------------------------
-
-
 def test_reservas_del_dia_y_resumen(panel, restaurante, otro, db_session):
     crear_reserva(db_session, restaurante, "M2", hora=time(20, 30), nombre="María López")
     crear_reserva(db_session, restaurante, "M1", hora=time(19, 0), estado="pendiente")
@@ -98,9 +95,6 @@ def test_no_toca_reservas_ajenas(panel, otro, db_session):
     assert panel.patch(f"{BASE}/reservas/999", json={"estado": "Cancelada"}).status_code == 404
 
 
-# --- HU04: estadísticas -------------------------------------------------------------------
-
-
 def test_estadisticas(panel, restaurante, db_session):
     # Semana del lunes 9 al domingo 15 de noviembre de 2026.
     crear_reserva(db_session, restaurante, "M1", fecha=LUNES, hora=time(19, 0))
@@ -136,8 +130,6 @@ def test_estadisticas_sin_mesas_no_divide_por_cero(panel, restaurante, db_sessio
     cuerpo = panel.get(f"{BASE}/estadisticas").json()
     assert cuerpo["ocupacion_promedio"] == 0 and cuerpo["franjas"] == []
 
-
-# --- HU05: perfil del restaurante ---------------------------------------------------------
 
 PERFIL_NUEVO = {
     "nombre": "La Terraza Gourmet",

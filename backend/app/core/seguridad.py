@@ -1,9 +1,4 @@
-"""Contraseñas y tokens del panel con la biblioteca estándar (sin dependencias extra).
-
-- Contraseñas: PBKDF2-SHA256 con sal aleatoria; se guarda "pbkdf2_sha256$iteraciones$sal$hash".
-- Tokens: datos en base64 + firma HMAC-SHA256. Llevan id del administrador, restaurante
-  y vencimiento. Si alguien cambia un byte, la firma deja de coincidir.
-"""
+"""Contraseñas (PBKDF2-SHA256) y tokens firmados con HMAC-SHA256."""
 
 import base64
 import hashlib
